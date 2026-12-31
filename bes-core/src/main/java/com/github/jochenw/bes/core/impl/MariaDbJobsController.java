@@ -164,7 +164,7 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 			}
 		});
 		notifyListeners((l) -> l.inserted(job));
-		return job;
+		return BesJob.of(BesJob.Id.of(id), jobName, ownerId, jobType);
 	}
 
 	@Override
@@ -235,6 +235,16 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 			}
 		});
 		notifyListeners((l) -> l.deleted(deletedJob));
+	}
+
+	/** For tests only: Remove all jobs from the database.
+	 */
+	public void deleteAll() {
+		run((conn)-> {
+			try (PreparedStatement stmt = prepare(conn, "DELETE FROM " + TABLE_NAME)) {
+				stmt.executeUpdate();
+			}
+		});
 	}
 
 }

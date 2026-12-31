@@ -6,7 +6,8 @@ import jakarta.inject.Inject;
 
 public class DefaultBesModel implements IBesModel {
 	private @Inject IBesUsersController usersController;
+	private @Inject IBesJobsController jobsController;
 
-	@Override
-	public IBesUsersController getUsersController() { return usersController; }
+	@Override public IBesUsersController getUsersController() { return usersController; }
+	@Override public IBesJobsController getJobsController() { return jobsController; }
 }

@@ -13,11 +13,13 @@ import org.codeberg.gonnagle.afw.core.props.IPropertyFactory;
 import org.codeberg.gonnagle.afw.di.api.IComponentFactory;
 import org.codeberg.gonnagle.afw.di.api.IComponentFactory.IModule;
 
+import com.github.jochenw.bes.core.api.IBesModel.IBesJobsController;
 import com.github.jochenw.bes.core.api.IBesModel.IBesUsersController;
 import com.github.jochenw.bes.core.impl.ConnectionProviderFactory;
 import com.github.jochenw.bes.core.impl.ConnectionProviderFactory.IConnectionProvider;
 import com.github.jochenw.bes.core.impl.DbInitializer;
 import com.github.jochenw.bes.core.impl.DefaultBesModel;
+import com.github.jochenw.bes.core.impl.MariaDbJobsController;
 import com.github.jochenw.bes.core.impl.MariadbUsersController;
 
 public class BesCore {
@@ -54,6 +56,7 @@ public class BesCore {
 		b.bindInst(BesCore.class, getInstance());
 		b.bind(IBesModel.class, DefaultBesModel.class);
 		b.bind(IBesUsersController.class, MariadbUsersController.class);
+		b.bind(IBesJobsController.class, MariaDbJobsController.class);
 		b.bind(ConnectionProviderFactory.class);
 		b.bindFunc(IConnectionProvider.class, (cf) -> cf.requireInstance(ConnectionProviderFactory.class).getConnectionProvider());
 		b.bind(DbInitializer.class).asEagerSingleton();

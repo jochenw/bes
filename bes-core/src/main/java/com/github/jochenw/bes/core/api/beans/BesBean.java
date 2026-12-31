@@ -21,7 +21,10 @@ public abstract class BesBean<I extends BesBean.Id> {
 			return id.longValue() == other.getId();
 		}
 
-		
+		@Override
+		public String toString() {
+			return "Id [" + id + "]";
+		}
 	}
 
 	private final I id;
