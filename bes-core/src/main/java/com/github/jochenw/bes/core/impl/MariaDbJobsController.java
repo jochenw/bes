@@ -163,8 +163,9 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 				stmt.executeUpdate();
 			}
 		});
-		notifyListeners((l) -> l.inserted(job));
-		return BesJob.of(BesJob.Id.of(id), jobName, ownerId, jobType);
+		BesJob insertedJob = BesJob.of(BesJob.Id.of(id), jobName, ownerId, jobType);
+		notifyListeners((l) -> l.inserted(insertedJob));
+		return insertedJob;
 	}
 
 	@Override
@@ -189,7 +190,10 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 				}
 				final String sql = "UPDATE " + TABLE_NAME + " SET ownerId=?, jobName=?, jobType=? WHERE id=?";
 				try (PreparedStatement stmt = prepare(conn, sql, id, ownerId, jobName, jobType)) {
-					stmt.executeUpdate();
+					final int res = stmt.executeUpdate();
+					if (res != 1) {
+						throw new IllegalStateException("Expected exactly one affected row, got " + res);
+					}
 				}
 				conn.commit();
 				return bj;

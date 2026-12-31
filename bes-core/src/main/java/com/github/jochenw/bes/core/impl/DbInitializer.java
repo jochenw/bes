@@ -12,7 +12,9 @@ import javax.sql.DataSource;
 import org.codeberg.gonnagle.afw.core.log.ILog;
 import org.codeberg.gonnagle.afw.core.util.NotImplementedException;
 import org.codeberg.gonnagle.afw.di.api.LogInject;
+import org.codeberg.gonnagle.afw.di.api.PropInject;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.flywaydb.core.api.logging.Log;
 import org.flywaydb.core.api.logging.LogCreator;
 
@@ -24,6 +26,7 @@ import jakarta.inject.Inject;
 public class DbInitializer {
 	private @Inject IConnectionProvider connectionProvider;
 	private @LogInject ILog log;
+	private @PropInject(id="flyway.logStatements") boolean logStatements; 
 
 	public static class DbInitLogCreator implements LogCreator {
 		@Override
@@ -111,14 +114,16 @@ public class DbInitializer {
 				return connectionProvider.getConnection();
 			}
 		};
-		Flyway.configure()
+		final FluentConfiguration fw = Flyway.configure()
 			.dataSource(ds)
 			.baselineVersion("0")
 			.baselineOnMigrate(true)
 			.encoding(StandardCharsets.UTF_8)
-			.installedBy("flyway")
-			.loggers(DbInitLogCreator.class.getName())
-			.locations("com/github/jochenw/bes/core/db/schema/mariadb")
+			.installedBy("flyway");
+		if (logStatements) {
+			fw.loggers(DbInitLogCreator.class.getName());
+		}
+		fw.locations("com/github/jochenw/bes/core/db/schema/mariadb")
 			.load()
 			.migrate();
 		log.exiting("run");
