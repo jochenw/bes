@@ -93,6 +93,20 @@ class MariaDbJobsControllerTest {
 				              "update", Tests.JOB3, JOB4);
 	}
 
+	@Test
+	void testDelete() {
+		Tests.createUsers(cf);
+		Tests.createJobs(cf);
+		final IBesJobsController jc = cf.requireInstance(IBesJobsController.class);
+		final List<BesJob> preDeleteJobs = jc.getAll("ORDER BY ID");
+		Tests.assertJobs(preDeleteJobs, Tests.JOB1, Tests.JOB2, Tests.JOB3);
+		jc.delete(BesJob.Id.of(2));
+		final List<BesJob> postDeleteJobs = jc.getAll("ORDER BY ID");
+		Tests.assertJobs(postDeleteJobs, Tests.JOB1, Tests.JOB3);
+		validateNotifications("insert", Tests.JOB1, "insert", Tests.JOB2, "insert", Tests.JOB3,
+				              "delete", Tests.JOB2);
+				
+	}
 	private void validateInsertedJob(Object[] pJobData) {
 		final IBesJobsController jc = cf.requireInstance(IBesJobsController.class);
 		final BesJob.Id id = BesJob.Id.of((Long) pJobData[0]);
