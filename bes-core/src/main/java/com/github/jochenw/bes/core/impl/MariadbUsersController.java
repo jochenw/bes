@@ -146,13 +146,17 @@ public class MariadbUsersController extends AbstractDbController implements IBes
 			throw new NullPointerException("BesUser.Id");
 		}
 		if (pUser.getId().isNull()) {
-			throw new NoSuchElementException("BesUser.Id=0");
+			throw new IllegalArgumentException("BesUser.Id=0");
 		}
 		
 		final BesUser oldUser = call((conn) -> {
 			conn.setAutoCommit(false);
 			try {
 				final BesUser ou = getUserByIdForUpdate(pUser.getId(), conn);
+				if (ou == null) {
+					throw new NoSuchElementException("User with id " + pUser.getId().getId()
+							+ " not found for update.");
+				}
 				final String sql = "UPDATE " + TABLE_NAME + " SET userId=?, userName=?, email=? WHERE id=?";
 				try (PreparedStatement stmt = prepare(conn, sql, pUser.getUserId(), pUser.getUserName(),
 						                              pUser.getEmail(), pUser.getId())) {

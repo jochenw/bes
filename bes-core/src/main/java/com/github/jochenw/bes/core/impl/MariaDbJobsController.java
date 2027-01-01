@@ -1,5 +1,6 @@
 package com.github.jochenw.bes.core.impl;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -100,26 +101,24 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 		});
 	}
 
-	protected BesJob getByIdForUpdate(BesJob.Id pId) throws IllegalArgumentException, NullPointerException {
+	protected BesJob getByIdForUpdate(Connection pConnection, BesJob.Id pId) throws SQLException {
 		final BesJob.Id id = Objects.requireNonNull(pId, "Id");
 		if (id.isNull()) {
 			throw new IllegalArgumentException("Expected positive integer value for id, got " + id.getId());
 		}
-		return call((conn) -> {
-			final String sql = "SELECT " + COLUMN_LIST + " FROM " + TABLE_NAME + " WHERE id=? FOR UPDATE";
-			try (PreparedStatement stmt = prepare(conn, sql, pId);
-				 ResultSet rs = stmt.executeQuery()) {
+		final String sql = "SELECT " + COLUMN_LIST + " FROM " + TABLE_NAME + " WHERE id=? FOR UPDATE";
+		try (PreparedStatement stmt = prepare(pConnection, sql, pId);
+				ResultSet rs = stmt.executeQuery()) {
+			if (rs.next()) {
+				final BesJob bj = asJob(rs);
 				if (rs.next()) {
-					final BesJob bj = asJob(rs);
-					if (rs.next()) {
-						throw new DuplicateElementException("Multiple jobs found with id " + id.getId());
-					}
-					return bj;
-				} else {
-					return null;
+					throw new DuplicateElementException("Multiple jobs found with id " + id.getId());
 				}
+				return bj;
+			} else {
+				return null;
 			}
-		});
+		}
 	}
 
 	@Override
@@ -170,43 +169,42 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 
 	@Override
 	public void update(BesJob pJob) throws NullPointerException, DuplicateElementException, NoSuchElementException {
-		final BesJob newJob = Objects.requireNonNull(pJob, "Job");
-		final BesJob.Id id = newJob.getId();
+		final BesJob.Id id = pJob.getId();
+		if (id == null) {
+			throw new NullPointerException("BesJob.Id");
+		}
 		if (id.isNull()) {
-			throw new IllegalArgumentException("Expected positive integer value for Job.id, got " + id.getId());
+			throw new IllegalArgumentException("BesJob.Id=0");
 		}
-		final BesUser.Id ownerId = Objects.requireNonNull(newJob.getOwnerId(), "Job.OwnerId");
-		if (ownerId.isNull()) {
-			throw new IllegalArgumentException("Expected positive integer value for Job.ownerId, got " + ownerId.getId());
-		}
-		final String jobName = Objects.requireNonNull(newJob.getJobName(), "Job.jobName");
-		final String jobType = Objects.requireNonNull(newJob.getJobType(), "Job.jobType");
+		
 		final BesJob oldJob = call((conn) -> {
 			conn.setAutoCommit(false);
 			try {
-				final BesJob bj = getByIdForUpdate(id);
-				if (bj == null) {
-					throw new NoSuchElementException("Job for update not found with id " + id.getId());
+				final BesJob oj = getByIdForUpdate(conn, id);
+				if (oj == null) {
+					throw new NoSuchElementException("Job with id " + id.getId()
+							+ " not found for update.");
 				}
 				final String sql = "UPDATE " + TABLE_NAME + " SET ownerId=?, jobName=?, jobType=? WHERE id=?";
-				try (PreparedStatement stmt = prepare(conn, sql, id, ownerId, jobName, jobType)) {
+				try (PreparedStatement stmt = prepare(conn, sql, pJob.getOwnerId(),
+						pJob.getJobName(), pJob.getJobType(), pJob.getId())) {
 					final int res = stmt.executeUpdate();
 					if (res != 1) {
-						throw new IllegalStateException("Expected exactly one affected row, got " + res);
+						throw new IllegalStateException("Expected one affected row, got " + res);
 					}
 				}
 				conn.commit();
-				return bj;
-			} catch (Throwable t) {
+				return oj;
+			} catch (SQLException se) {
 				try {
 					conn.rollback();
-				} catch (Throwable t2) {
-					// Ignore this, we're going to throw the outer Exception (t).
+				} catch (SQLException se2) {
+					// Ignore this Exception. We're throwing se, instead.
 				}
-				throw Exceptions.show(t);
+				throw Exceptions.show(se);
 			}
 		});
-		notifyListeners((l) -> l.updated(oldJob, newJob));
+		notifyListeners((l) -> l.updated(oldJob, pJob));
 	}
 
 	@Override
@@ -219,7 +217,7 @@ public class MariaDbJobsController extends AbstractDbController implements IBesJ
 		final BesJob deletedJob = call((conn) -> {
 			conn.setAutoCommit(false);
 			try {
-				final BesJob bj = getByIdForUpdate(id);
+				final BesJob bj = getByIdForUpdate(conn, id);
 				if (bj == null) {
 					throw new NoSuchElementException("Job for delete not found with id " + id.getId());
 				}

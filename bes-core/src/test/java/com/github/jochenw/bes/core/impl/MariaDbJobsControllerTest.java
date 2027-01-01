@@ -62,6 +62,7 @@ class MariaDbJobsControllerTest {
 		((MariadbUsersController) cf.requireInstance(IBesUsersController.class)).deleteAll();
 		Tests.resetSequence(cf, "JobsSeq");
 		Tests.resetSequence(cf, "UsersSeq");
+		notifications.clear();
 	}
 	
 	@Test
